@@ -1,8 +1,72 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h2>避難所登録</h2>
-<p>新しい避難所情報を登録します。</p>
+<style>
+  .register-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .register-form-panel,
+  .register-map-panel {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    box-shadow: 0 8px 24px rgba(38, 73, 125, .08);
+  }
+
+  .register-form-panel h2,
+  .register-map-panel h2 {
+    margin-top: 0;
+    color: var(--blue);
+  }
+
+  .register-form-panel input[type="text"],
+  .register-form-panel input[type="tel"],
+  .register-form-panel input[type="number"],
+  .register-form-panel textarea {
+    width: 100%;
+    max-width: 300px;
+    padding: 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    font: inherit;
+  }
+
+  .disaster-options,
+  .status-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    max-width: 360px;
+  }
+
+  .disaster-options label,
+  .status-options label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .register-map {
+    height: 520px;
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  @media (max-width: 760px) {
+    .register-layout { grid-template-columns: 1fr; }
+    .register-map { height: 300px; }
+  }
+</style>
+
+<div class="register-layout">
+  <section class="register-form-panel">
+    <h2>避難所登録</h2>
+    <p>新しい避難所情報を登録します。</p>
 
 <!-- 成功・エラーメッセージ表示 -->
 {% if success %}
@@ -15,9 +79,69 @@
 
 <form method="POST">
   <p>
-    <label for="name">避難所名（必須）</label><br>
-    <input type="text" id="name" name="name">
+    <label for="name">避難所名</label><br>
+    <input type="text" id="name" name="name" value="{{ form_data.get('name', '') if form_data else '' }}" required>
   </p>
-  <p><button type="submit">登録</button></p>
+  <p>
+    <label for="phone">電話番号</label><br>
+    <input type="tel" id="phone" name="phone" value="{{ form_data.get('phone', '') if form_data else '' }}" required>
+  </p>
+  <p>
+    <label for="municipality">市区町村</label><br>
+    <input type="text" id="municipality" name="municipality" value="{{ form_data.get('municipality', '') if form_data else '' }}" required>
+  </p>
+  <p>
+    <label for="address">番地</label><br>
+    <input type="text" id="address" name="address" value="{{ form_data.get('address', '') if form_data else '' }}" required>
+  </p>
+  <p>
+    <label for="capacity">定員</label><br>
+    <input type="number" id="capacity" name="capacity" min="0" value="{{ form_data.get('capacity', '') if form_data else '' }}" required>
+  </p>
+  <p>
+    <label for="disasters">対応可能な災害</label><br>
+    <span id="disasters" class="disaster-options">
+      {% for disaster in ['地震', '津波', '洪水', '土砂災害', '大規模火災', 'その他'] %}
+        <label><input type="checkbox" name="disasters" value="{{ disaster }}"{% if form_data and disaster in form_data.getlist('disasters') %} checked{% endif %}>{{ disaster }}</label>
+      {% endfor %}
+    </span>
+  </p>
+  <p>
+    <label>対応状況</label><br>
+    <span class="status-options">
+      <label><input type="checkbox" name="open_status"{% if form_data and form_data.get('open_status') %} checked{% endif %}> 開設状況</label>
+      <label><input type="checkbox" name="wheelchair_accessible"{% if form_data and form_data.get('wheelchair_accessible') %} checked{% endif %}> 車椅子対応</label>
+      <label><input type="checkbox" name="nursing_room"{% if form_data and form_data.get('nursing_room') %} checked{% endif %}> 授乳室</label>
+      <label><input type="checkbox" name="multipurpose_toilet"{% if form_data and form_data.get('multipurpose_toilet') %} checked{% endif %}> 多目的トイレ</label>
+      <label><input type="checkbox" name="medical_space"{% if form_data and form_data.get('medical_space') %} checked{% endif %}> 医療スペース</label>
+      <label><input type="checkbox" name="pets_allowed"{% if form_data and form_data.get('pets_allowed') %} checked{% endif %}> ペット持ち込み</label>
+    </span>
+  </p>
+  <p>
+    <label for="notes">備考</label><br>
+    <textarea id="notes" name="notes" rows="4">{{ form_data.get('notes', '') if form_data else '' }}</textarea>
+  </p>
+  <p>
+    <button type="submit" name="action" value="register">登録</button>
+    <button type="submit" name="action" value="update">更新</button>
+  </p>
 </form>
+  </section>
+
+  <section class="register-map-panel">
+    <h2>避難所の場所</h2>
+    <div id="registerMap" class="register-map"></div>
+  </section>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const map = L.map('registerMap').setView([40.8244, 140.7400], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+});
+</script>
 {% endblock %}

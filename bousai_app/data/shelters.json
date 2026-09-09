@@ -14,5 +14,73 @@
   {
     "id": 6,
     "name": "あああ"
+  },
+  {
+    "id": 7,
+    "name": "a",
+    "phone": "111",
+    "municipality": "1",
+    "address": "1",
+    "capacity": "1",
+    "disasters": "洪水",
+    "notes": "1",
+    "open_status": false,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": false,
+    "medical_space": false,
+    "pets_allowed": false
+  },
+  {
+    "id": 8,
+    "name": "1",
+    "phone": "",
+    "municipality": "",
+    "address": "",
+    "capacity": "",
+    "disasters": "",
+    "notes": "",
+    "open_status": false,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": false,
+    "medical_space": false,
+    "pets_allowed": false
+  },
+  {
+    "id": 9,
+    "name": "テスト",
+    "phone": "111",
+    "municipality": "1",
+    "address": "1",
+    "capacity": "50",
+    "disasters": [
+      "津波"
+    ],
+    "notes": "",
+    "open_status": false,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": false,
+    "medical_space": false,
+    "pets_allowed": false
+  },
+  {
+    "id": 10,
+    "name": "test",
+    "phone": "123456",
+    "municipality": "1",
+    "address": "1",
+    "capacity": "188",
+    "disasters": [
+      "地震"
+    ],
+    "notes": "",
+    "open_status": false,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": false,
+    "medical_space": false,
+    "pets_allowed": false
   }
 ]

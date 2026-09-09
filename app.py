@@ -292,31 +292,80 @@ def logout():
 def shelter_register():
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
-        if name:
+        required_fields = {
+            '電話番号': request.form.get('phone', '').strip(),
+            '市区町村': request.form.get('municipality', '').strip(),
+            '番地': request.form.get('address', '').strip(),
+            '定員': request.form.get('capacity', '').strip(),
+            '対応可能な災害': request.form.getlist('disasters')
+        }
+        if not name or any(not value for value in required_fields.values()):
+            return render_template(
+                'shelter_register.html',
+                error=True,
+                message='必須項目をすべて入力してください。',
+                form_data=request.form
+            )
+
+        action = request.form.get('action', 'register')
+        matching_shelter = next(
+            (shelter for shelter in shelters if shelter.get('name') == name),
+            None
+        )
+        if action == 'register' and matching_shelter:
+            return render_template(
+                'shelter_register.html',
+                error=True,
+                message='内容が重複しています。',
+                form_data=request.form
+            )
+        if action == 'update' and not matching_shelter:
+            return render_template(
+                'shelter_register.html',
+                error=True,
+                message='避難所が登録されていません。',
+                form_data=request.form
+            )
+
+        shelter_details = {
+            'name': name,
+            'phone': required_fields['電話番号'],
+            'municipality': required_fields['市区町村'],
+            'address': required_fields['番地'],
+            'capacity': required_fields['定員'],
+            'disasters': required_fields['対応可能な災害'],
+            'notes': request.form.get('notes', '').strip(),
+            'open_status': request.form.get('open_status') == 'on',
+            'wheelchair_accessible': request.form.get('wheelchair_accessible') == 'on',
+            'nursing_room': request.form.get('nursing_room') == 'on',
+            'multipurpose_toilet': request.form.get('multipurpose_toilet') == 'on',
+            'medical_space': request.form.get('medical_space') == 'on',
+            'pets_allowed': request.form.get('pets_allowed') == 'on'
+        }
+        if action == 'update':
+            original_shelter = matching_shelter.copy()
+            matching_shelter.update(shelter_details)
+        else:
             shelter_id = max(
                 (shelter.get('id', 0) for shelter in shelters),
                 default=0
             ) + 1
-            shelters.append({'id': shelter_id, 'name': name})
+            shelters.append({'id': shelter_id, **shelter_details})
 
-            if save_shelters():
-                return render_template(
-                    'shelter_register.html',
-                    success=True,
-                    message='避難所を登録しました。'
-                )
+        if save_shelters():
+            message = '避難所を更新しました。' if action == 'update' else '避難所を登録しました。'
+            return render_template('shelter_register.html', success=True, message=message)
 
+        if action == 'update':
+            matching_shelter.clear()
+            matching_shelter.update(original_shelter)
+        else:
             shelters.pop()
-            return render_template(
-                'shelter_register.html',
-                error=True,
-                message='避難所を登録できませんでした。'
-            )
-
         return render_template(
             'shelter_register.html',
             error=True,
-            message='避難所名を入力してください。'
+            message='避難所を保存できませんでした。',
+            form_data=request.form
         )
 
     return render_template('shelter_register.html')
