@@ -1,16 +1,48 @@
 {% extends "base.html" %}
 
 {% block content %}
-<!-- 避難所マップ -->
-<h2>避難所マップ</h2>
-<div id="shelterMap" style="height: 300px;"></div>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <defs>
+        <symbol id="icon-map-pin" viewBox="0 0 24 24">
+            <path fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 0 12 6a2.5 2.5 0 0 0 0 5.5z"/>
+        </symbol>
+        <symbol id="icon-weather" viewBox="0 0 24 24">
+            <circle cx="7.5" cy="7" r="3.5"/>
+            <path d="M7.5 1V0M7.5 14v-1M1.5 7h-1M14.5 7h-1M3.3 2.8l-.7-.7M11.7 11.2l-.7-.7M11.7 2.8l.7-.7M3.3 11.2l.7-.7z" stroke="currentColor" stroke-width="1.4" fill="none"/>
+            <path d="M8.5 18.5a4.5 4.5 0 0 1 .7-8.9 5.5 5.5 0 0 1 10.3 2.6 3.5 3.5 0 0 1-.5 6.9H8.5z"/>
+        </symbol>
+        <symbol id="icon-refresh" viewBox="0 0 24 24">
+            <path d="M20 5v6h-6l2.2-2.2A6 6 0 0 0 6 12H4a8 8 0 0 1 14-5.7L20 5zm-2 7h2a8 8 0 0 1-14 5.7L4 19v-6h6l-2.2 2.2A6 6 0 0 0 18 12z"/>
+        </symbol>
+        <symbol id="icon-check" viewBox="0 0 24 24">
+            <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.4-4-4 1.4-1.4 2.6 2.6 5.2-5.2 1.4 1.4-6.6 6.6z"/>
+        </symbol>
+        <symbol id="icon-clock" viewBox="0 0 24 24">
+            <path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"/>
+            <path d="M11 7h2v5l3 2-1 1-4-2.5V7z"/>
+        </symbol>
+        <symbol id="icon-satellite" viewBox="0 0 24 24">
+            <path d="M3 18a9 9 0 0 0 9-9h3A12 12 0 0 1 3 21v-3z"/>
+            <path d="M9.5 14.5 13 18l-1.5 1.5-3.5-3.5zM11.8 19H19v2h-7.2z"/>
+            <path d="M15 3a7 7 0 0 1 6 6h-2a5 5 0 0 0-4-4V3zM15 0a10 10 0 0 1 9 9h-2a8 8 0 0 0-7-7V0z"/>
+        </symbol>
+    </defs>
+</svg>
 
-<!-- 気象警報・注意報 -->
-<h2>青森市 気象警報・注意報</h2>
-<p>10分おきに自動更新されます。</p>
-<div id="weatherContent">
-  <p>読み込み中...</p>
-</div>
+<section class="home-card">
+        <h2 class="section-heading"><svg class="ui-icon icon"><use href="#icon-map-pin"></use></svg>避難所マップ</h2>
+    <div id="shelterMap"></div>
+</section>
+
+<section class="home-card">
+    <h2 class="section-heading">
+        <svg class="ui-icon icon"><use href="#icon-weather"></use></svg>青森市 気象警報・注意報
+        <span class="update-label"><svg class="ui-icon weather-icon"><use href="#icon-refresh"></use></svg> 10分おき自動更新</span>
+    </h2>
+    <div id="weatherContent" class="weather-panel">
+        <p>読み込み中...</p>
+    </div>
+</section>
 
 <!-- Leaflet の読み込み -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -18,8 +50,8 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 地図の初期化（藤沢市周辺を中心に設定）
-    const map = L.map('shelterMap').setView([35.3390, 139.4903], 12);
+    // 地図の初期化（青森市周辺を中心に設定）
+    const map = L.map('shelterMap').setView([40.8244, 140.7400], 12);
 
     // OpenStreetMapタイルを追加
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -55,14 +87,14 @@ document.addEventListener('DOMContentLoaded', function() {
             });
             warningsHtml += '</ul>';
         } else {
-            warningsHtml = '<p>現在、警報・注意報は発表されていません</p>';
+            warningsHtml = '<p class="clear-status"><svg class="ui-icon weather-icon"><use href="#icon-check"></use></svg> 現在、警報・注意報は発表されていません</p>';
         }
 
         weatherContent.innerHTML = `
-            <p>対象地域: ${data.area_name || '青森市'}</p>
+            <p class="location-row"><svg class="ui-icon weather-icon"><use href="#icon-map-pin"></use></svg> ${data.area_name || '青森市'}</p>
             ${warningsHtml}
-            <p>最終確認: <span id="lastFetchTime">${data.last_fetch_time || '更新中...'}</span></p>
-            <p>気象庁最終発表: ${data.report_time || '不明'}</p>
+            <p><svg class="ui-icon weather-icon"><use href="#icon-clock"></use></svg> データ取得: <span id="lastFetchTime">${data.last_fetch_time || '更新中...'}</span></p>
+            <p><svg class="ui-icon weather-icon"><use href="#icon-satellite"></use></svg> 気象庁発表: ${data.report_time || '不明'}</p>
         `;
     }
 
