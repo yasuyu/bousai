@@ -3,23 +3,118 @@
 {% block title %}指示・発信ボード - 防災アプリ{% endblock %}
 
 {% block content %}
-<h2>発信ボード</h2>
-<p>住民向けの発信を登録・確認できます。</p>
+<style>
+  .board-container { max-width: 1000px; margin: 0 auto; }
+  .board-header { margin-bottom: 24px; }
+  .board-header h2 { margin: 0 0 6px; color: #1e5fa0; }
+  .board-header p { margin: 0; color: #65738b; }
+  .board-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .board-nav a { color: #1e5fa0; text-decoration: none; }
+  .board-nav a, .board-nav strong { padding: 8px 14px; border-radius: 6px; }
+  .board-nav strong { color: #fff; background: #1e5fa0; }
+  .board-panel { margin-bottom: 24px; padding: 24px; background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; }
+  .board-panel h3 { margin: 0 0 18px; color: #1e5fa0; }
+  .board-form { display: grid; grid-template-columns: 150px 1fr; gap: 14px 18px; align-items: start; }
+  .board-form label { padding-top: 9px; font-weight: 700; }
+  .board-form input, .board-form textarea, .date-filter select { width: 100%; padding: 9px 11px; border: 1px solid #ddd; border-radius: 5px; font: inherit; }
+  .board-form textarea { min-height: 100px; resize: vertical; }
+  .form-actions { display: flex; gap: 10px; grid-column: 2; }
+  .button { padding: 9px 18px; border: 0; border-radius: 5px; color: #fff; font: inherit; cursor: pointer; }
+  .button-primary { background: #1e5fa0; }
+  .button-danger { background: #d9534f; }
+  .notice { margin-bottom: 18px; padding: 12px 15px; border-radius: 5px; }
+  .notice-success { color: #176b38; background: #e9f7ee; }
+  .notice-error { color: #9b2c28; background: #fdeceb; }
+  .date-filter { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .date-filter select { max-width: 220px; }
+  .history-table { width: 100%; border-collapse: collapse; }
+  .history-table th, .history-table td { padding: 12px 10px; border-bottom: 1px solid #e0e0e0; text-align: left; vertical-align: top; }
+  .history-table th { color: #1e5fa0; background: #f5f5f5; }
+  .history-table tr:hover { background: #f9f9f9; }
+  .history-table td:first-child { white-space: pre-wrap; }
+  .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 20px; }
+  .pagination a, .pagination span { padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; color: #1e5fa0; text-decoration: none; }
+  .pagination .current { color: #fff; background: #1e5fa0; border-color: #1e5fa0; }
+  .pagination-info { margin-left: auto; color: #65738b; font-size: 14px; }
+  @media (max-width: 640px) {
+    .board-panel { padding: 18px; }
+    .board-form { grid-template-columns: 1fr; gap: 6px; }
+    .form-actions { grid-column: 1; }
+    .history-table { font-size: 14px; }
+    .history-table th:nth-child(3), .history-table td:nth-child(3) { display: none; }
+    .pagination-info { width: 100%; margin-left: 0; }
+  }
+</style>
 
-<!-- 発信一覧 -->
-<h3>発信一覧</h3>
-{% if instructions %}
-<table border="1" cellpadding="5">
-  <tr>
-    <th>内容</th>
-  </tr>
-  {% for inst in instructions %}
-  <tr>
-    <td>{{ inst.content }}{% if inst.shelter %}（避難先: {{ inst.shelter }}）{% endif %}</td>
-  </tr>
-  {% endfor %}
-</table>
-{% else %}
-<p>登録されている指示はありません。</p>
-{% endif %}
+<div class="board-container">
+  <header class="board-header">
+    <h2>⑤指示・発信ボード</h2>
+    <p>住民向けの発信を登録・確認できます</p>
+  </header>
+
+  {% if message %}
+    <div class="notice {{ 'notice-error' if error else 'notice-success' }}" role="alert">{{ message }}</div>
+  {% endif %}
+
+  <section class="board-panel">
+    <h3>指示の登録・更新・削除</h3>
+    <form class="board-form" method="post">
+      <label for="instruction-id">ID <span aria-hidden="true">*</span></label>
+      <input id="instruction-id" name="id" type="text" inputmode="numeric" required placeholder="例: 101">
+      <label for="instruction-content">内容 <span aria-hidden="true">*</span></label>
+      <textarea id="instruction-content" name="content" placeholder="避難指示や重要な情報を入力"></textarea>
+      <input type="hidden" name="page" value="{{ page }}">
+      <input type="hidden" name="date" value="{{ selected_date }}">
+      <div class="form-actions">
+        <button class="button button-primary" type="submit" name="action" value="add">登録 / 更新</button>
+        <button class="button button-danger" type="submit" name="action" value="delete" formnovalidate>削除</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="board-panel">
+    <h3>過去の履歴</h3>
+    <div class="date-filter">
+      <label for="date-select">日付フィルター</label>
+      <select id="date-select" onchange="filterByDate(this.value)">
+        <option value="">すべての日付</option>
+        {% for date in available_dates %}
+          <option value="{{ date }}" {% if date == selected_date %}selected{% endif %}>{{ date }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% if instructions %}
+      <table class="history-table">
+        <thead><tr><th>内容</th><th>時刻</th><th>ID</th></tr></thead>
+        <tbody>
+          {% for inst in instructions %}
+            <tr><td>{{ inst.content }}</td><td>{{ inst.updated_at or inst.created_at }}</td><td>{{ inst.id }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>登録されている発信はありません</p>
+    {% endif %}
+
+    {% if total_pages > 1 %}
+      <nav class="pagination" aria-label="ページネーション">
+        {% if page > 1 %}<a href="?date={{ selected_date|urlencode }}&page=1">最初</a><a href="?date={{ selected_date|urlencode }}&page={{ page - 1 }}">前</a>{% endif %}
+        {% for page_number in range(max(1, page - 2), min(total_pages, page + 2) + 1) %}
+          {% if page_number == page %}<span class="current">{{ page_number }}</span>{% else %}<a href="?date={{ selected_date|urlencode }}&page={{ page_number }}">{{ page_number }}</a>{% endif %}
+        {% endfor %}
+        {% if page < total_pages %}<a href="?date={{ selected_date|urlencode }}&page={{ page + 1 }}">次</a><a href="?date={{ selected_date|urlencode }}&page={{ total_pages }}">最後</a>{% endif %}
+        <span class="pagination-info">全 {{ total }} 件中 {{ start }} ～ {{ end }} 件を表示</span>
+      </nav>
+    {% elif total %}
+      <p class="pagination-info">全 {{ total }} 件中 {{ start }} ～ {{ end }} 件を表示</p>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+function filterByDate(date) {
+  window.location.href = date ? '?date=' + encodeURIComponent(date) : '?';
+}
+</script>
 {% endblock %}

@@ -82,5 +82,44 @@
     "multipurpose_toilet": false,
     "medical_space": false,
     "pets_allowed": false
+  },
+  {
+    "id": 11,
+    "name": "test1",
+    "phone": "123456",
+    "municipality": "青森県青森市中央",
+    "address": "１丁目２２−５",
+    "capacity": "103",
+    "disasters": [
+      "地震",
+      "洪水"
+    ],
+    "notes": "",
+    "open_status": false,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": false,
+    "medical_space": true,
+    "pets_allowed": false
+  },
+  {
+    "id": 12,
+    "name": "ny",
+    "phone": "078-444-444",
+    "postal_code": "038-0012",
+    "municipality": "青森県青森市",
+    "address": "柳川1丁目",
+    "capacity": "10",
+    "disasters": [
+      "津波",
+      "洪水"
+    ],
+    "notes": "",
+    "open_status": true,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": false,
+    "medical_space": false,
+    "pets_allowed": false
   }
 ]

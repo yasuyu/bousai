@@ -17,6 +17,7 @@ app = Flask(
     static_folder=os.path.join(APP_DIR, 'static'),
 )
 app.secret_key = 'your-secret-key-here'
+app.jinja_env.globals.update(max=max, min=min)
 
 # 管理者認証情報
 ADMIN_CREDENTIALS = {
@@ -294,6 +295,7 @@ def shelter_register():
         name = request.form.get('name', '').strip()
         required_fields = {
             '電話番号': request.form.get('phone', '').strip(),
+            '郵便番号': request.form.get('postal_code', '').strip(),
             '市区町村': request.form.get('municipality', '').strip(),
             '番地': request.form.get('address', '').strip(),
             '定員': request.form.get('capacity', '').strip(),
@@ -330,6 +332,7 @@ def shelter_register():
         shelter_details = {
             'name': name,
             'phone': required_fields['電話番号'],
+            'postal_code': required_fields['郵便番号'],
             'municipality': required_fields['市区町村'],
             'address': required_fields['番地'],
             'capacity': required_fields['定員'],
@@ -381,12 +384,127 @@ def all_shelters():
     return render_template('search_results.html', results=shelters)
 
 
-# 指示ボード：住民向けの指示を一覧で確認する
-@app.route('/board')
+# 指示ボード：住民向けの指示を管理する
+@app.route('/board', methods=['GET', 'POST'])
 @login_required
 def board():
-    resident_instructions = [i for i in instructions if i.get('target') == '住民']
-    return render_template('board.html', instructions=resident_instructions)
+    message = None
+    error = False
+    selected_date = request.args.get('date', '').strip()
+    page = 1
+
+    if request.method == 'POST':
+        action = request.form.get('action', 'add')
+        instruction_id = request.form.get('id', '').strip()
+        content = request.form.get('content', '').strip()
+        try:
+            page = max(1, int(request.form.get('page', 1)))
+        except (TypeError, ValueError):
+            page = 1
+
+        if not instruction_id:
+            error = True
+            message = 'IDを入力してください。'
+        else:
+            try:
+                instruction_id = int(instruction_id)
+            except ValueError:
+                error = True
+                message = 'IDは数字で入力してください。'
+
+        if not error and action == 'delete':
+            matching_instruction = next(
+                (
+                    instruction for instruction in instructions
+                    if instruction.get('target') == '住民'
+                    and instruction.get('id') == instruction_id
+                ),
+                None
+            )
+            if matching_instruction is None:
+                error = True
+                message = f'ID {instruction_id} が見つかりません。'
+            else:
+                instructions.remove(matching_instruction)
+                save_instructions()
+                message = f'ID {instruction_id} のデータを削除しました。'
+        elif not error and action in ('add', 'update'):
+            if not content:
+                error = True
+                message = '内容を入力してください。'
+            else:
+                now = get_japan_time()
+                matching_instruction = next(
+                    (
+                        instruction for instruction in instructions
+                        if instruction.get('target') == '住民'
+                        and instruction.get('id') == instruction_id
+                    ),
+                    None
+                )
+                if matching_instruction:
+                    matching_instruction['content'] = content
+                    matching_instruction['updated_at'] = now
+                else:
+                    instructions.append({
+                        'id': instruction_id,
+                        'target': '住民',
+                        'content': content,
+                        'created_at': now,
+                        'updated_at': now
+                    })
+                save_instructions()
+                message = 'データを登録・更新しました。'
+
+        selected_date = request.form.get('date', '').strip()
+        if message and not error:
+            page = 1
+
+    resident_instructions = [
+        instruction for instruction in instructions
+        if instruction.get('target') == '住民'
+    ]
+    available_dates = sorted({
+        (instruction.get('updated_at') or instruction.get('created_at', ''))[:8]
+        for instruction in resident_instructions
+        if instruction.get('updated_at') or instruction.get('created_at')
+    }, reverse=True)
+    if selected_date:
+        resident_instructions = [
+            instruction for instruction in resident_instructions
+            if (instruction.get('updated_at') or instruction.get('created_at', ''))[:8]
+            == selected_date
+        ]
+
+    resident_instructions.sort(
+        key=lambda instruction: instruction.get('updated_at')
+        or instruction.get('created_at', ''),
+        reverse=True
+    )
+    per_page = 5
+    total = len(resident_instructions)
+    total_pages = max(1, (total + per_page - 1) // per_page)
+    try:
+        page = max(1, int(request.args.get('page', page)))
+    except (TypeError, ValueError):
+        page = 1
+    page = min(page, total_pages)
+    start = (page - 1) * per_page
+    paginated_instructions = resident_instructions[start:start + per_page]
+
+    return render_template(
+        'board.html',
+        instructions=paginated_instructions,
+        available_dates=available_dates,
+        selected_date=selected_date,
+        page=page,
+        total_pages=total_pages,
+        total=total,
+        start=start + 1 if total else 0,
+        end=min(start + per_page, total),
+        message=message,
+        error=error
+    )
 
 # 検索結果ページ：templates/search_results.html を返す
 @app.route('/search_results')
