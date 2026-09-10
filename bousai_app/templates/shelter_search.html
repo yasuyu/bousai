@@ -1,8 +1,310 @@
 {% extends "base.html" %}
 
 {% block content %}
+<style>
+  .search-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .panel {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #edf1f7;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(38, 73, 125, .08);
+  }
+
+  .search-form {
+    display: grid;
+    gap: 18px;
+  }
+
+  .current-location-link {
+    display: inline-block;
+    color: var(--blue);
+    font-weight: 800;
+    cursor: pointer;
+    user-select: none;
+    text-decoration: underline;
+  }
+
+  .search-controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .search-controls input[type="text"] {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #d9e1ef;
+    border-radius: 8px;
+    font-size: 1rem;
+  }
+
+  .search-controls button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    background: var(--blue);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .checkbox-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+  }
+
+  .checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e7edf8;
+    border-radius: 8px;
+  }
+
+  .checkbox-item input {
+    margin: 0;
+  }
+
+  .map-column {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #edf1f7;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(38, 73, 125, .08);
+  }
+
+  #shelterMap {
+    width: 100%;
+    height: 390px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #dfeaf6;
+  }
+
+  .legend {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid #edf1f7;
+  }
+
+  .legend h3 {
+    margin: 0 0 10px;
+    font-size: 1rem;
+  }
+
+  .legend-list {
+    display: grid;
+    gap: 8px;
+    padding-left: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+  }
+
+  .legend-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1px solid rgba(0,0,0,0.15);
+  }
+
+  .message {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #fff4f4;
+    border: 1px solid #f6caca;
+    color: #a63c3c;
+    font-weight: 700;
+  }
+
+  @media (max-width: 780px) {
+    .search-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .panel,
+    .map-column {
+      padding: 18px;
+    }
+
+    .search-controls {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .search-controls button {
+      width: 100%;
+    }
+  }
+</style>
+
 <h2>避難所検索</h2>
 <p>登録されている避難所を確認できます。</p>
 
+<div class="search-layout">
+  <div class="panel">
+    <form class="search-form" action="{{ url_for('search_results') }}" method="get" id="searchForm">
+      <div>
+        <span class="current-location-link" id="currentLocationLink" role="button" tabindex="0">現在地から探す</span>
+      </div>
+
+      <div class="search-controls">
+        <input type="text" id="region" name="region" value="{{ region_name or '' }}" aria-label="地域名入力欄">
+        <button type="submit">検索</button>
+      </div>
+
+      <div class="checkbox-grid">
+        <label class="checkbox-item">
+          <input type="checkbox" name="has_availability" value="1">
+          <span>空きのある避難所のみ</span>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" name="wheelchair_accessible" value="1">
+          <span>車椅子対応</span>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" name="multipurpose_toilet" value="1">
+          <span>多目的トイレ</span>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" name="nursing_room" value="1">
+          <span>授乳室</span>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" name="medical_space" value="1">
+          <span>医療スペース</span>
+        </label>
+      </div>
+    </form>
+
+    <div id="geoErrorMessage" class="message" style="display:none;"></div>
+  </div>
+
+  <div class="map-column">
+    <div id="shelterMap" aria-label="避難所地図"></div>
+    <div class="legend">
+      <h3>危険エリア凡例</h3>
+      <ul class="legend-list">
+        <li class="legend-item"><span class="legend-swatch" style="background: rgba(59,130,246,.38); border-color:#2563eb;"></span>洪水浸水想定区域</li>
+        <li class="legend-item"><span class="legend-swatch" style="background: rgba(245,158,11,.35); border-color:#d97706;"></span>土砂災害警戒区域</li>
+        <li class="legend-item"><span class="legend-swatch" style="background: rgba(239,68,68,.32); border-color:#dc2626;"></span>津波浸水想定区域</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
 <p><a href="/all_shelters">全施設一覧</a></p>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  const hazardAreas = {{ hazard_areas | tojson }};
+
+  const map = L.map('shelterMap', {
+    zoomControl: true,
+    attributionControl: true
+  }).setView([40.82, 140.75], 11);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  if (hazardAreas && hazardAreas.features) {
+    hazardAreas.features.forEach((feature) => {
+      const coordinates = feature.geometry.coordinates[0].map(([lng, lat]) => [lat, lng]);
+      const polygon = L.polygon(coordinates, {
+        color: feature.properties.color,
+        fillColor: feature.properties.fillColor,
+        fillOpacity: feature.properties.fillOpacity || 0.35,
+        weight: 1.5
+      }).addTo(map);
+
+      polygon.bindTooltip(feature.properties.name);
+    });
+  }
+
+  const geoErrorMessage = document.getElementById('geoErrorMessage');
+  const currentLocationLink = document.getElementById('currentLocationLink');
+
+  function showGeoError(message) {
+    geoErrorMessage.textContent = message;
+    geoErrorMessage.style.display = 'block';
+  }
+
+  function clearGeoError() {
+    geoErrorMessage.textContent = '';
+    geoErrorMessage.style.display = 'none';
+  }
+
+  function buildSearchResultsUrl(latitude, longitude) {
+    const params = new URLSearchParams();
+    params.set('lat', latitude.toString());
+    params.set('lon', longitude.toString());
+
+    document.querySelectorAll('input[name]:checked').forEach((checkbox) => {
+      params.set(checkbox.name, '1');
+    });
+
+    return `/search_results?${params.toString()}`;
+  }
+
+  currentLocationLink.addEventListener('click', function (event) {
+    event.preventDefault();
+    clearGeoError();
+
+    if (!navigator.geolocation) {
+      showGeoError('位置情報を利用できません。ブラウザの設定を確認してください。');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      function (position) {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+        window.location.href = buildSearchResultsUrl(latitude, longitude);
+      },
+      function (error) {
+        let message = '位置情報の取得に失敗しました。';
+        if (error.code === error.PERMISSION_DENIED) {
+          message = '位置情報の利用が許可されませんでした。位置情報の利用を許可してから再度お試しください。';
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          message = '位置情報を取得できませんでした。時間をおいて再度お試しください。';
+        }
+        showGeoError(message);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  });
+
+  currentLocationLink.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      currentLocationLink.click();
+    }
+  });
+</script>
 {% endblock %}

@@ -1,10 +1,11 @@
 from flask import Flask, jsonify, request, render_template, session, redirect, url_for
-from urllib.parse import urlparse, urljoin
+from urllib.parse import quote, urlparse, urljoin
 from functools import wraps
 import json
 import os
 import urllib.request
 from datetime import datetime, timedelta, timezone
+from math import atan2, cos, radians, sin, sqrt
 
 # app.py はプロジェクト直下に置く。
 # 実体（templates / static / data）は bousai_app/ 配下にあるので、そこを参照する。
@@ -83,6 +84,14 @@ WARNING_CODES = {
 # サンプルデータの読み込み
 DATA_FILE = os.path.join(APP_DIR, 'data', 'shelters.json')
 INSTRUCTIONS_FILE = os.path.join(APP_DIR, 'data', 'instructions.json')
+HAZARD_AREAS_FILE = os.path.join(APP_DIR, 'data', 'hazard_areas.json')
+SEARCH_CONDITION_KEYS = [
+    'has_availability',
+    'wheelchair_accessible',
+    'multipurpose_toilet',
+    'nursing_room',
+    'medical_space'
+]
 
 def load_json(path, default):
     """JSONファイルを読み込む（存在しない・壊れている場合は default を返す）"""
@@ -93,6 +102,7 @@ def load_json(path, default):
         return default
 
 shelters = load_json(DATA_FILE, [])
+hazard_areas = load_json(HAZARD_AREAS_FILE, {"type": "FeatureCollection", "features": []})
 instructions = load_json(INSTRUCTIONS_FILE, [])
 
 def save_instructions():
@@ -111,6 +121,176 @@ def save_shelters():
     except Exception:
         return False
     return True
+
+
+def parse_float(value):
+    """数値変換を行い、変換できない場合は None を返す"""
+    if value is None or value == '':
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def normalize_shelter(shelter):
+    """避難所データの属性と座標を外部入力に左右されない形に整える"""
+    if not isinstance(shelter, dict):
+        return {}
+
+    return {
+        **shelter,
+        'latitude': parse_float(shelter.get('latitude')),
+        'longitude': parse_float(shelter.get('longitude')),
+        'has_availability': bool(shelter.get('has_availability', False)),
+        'wheelchair_accessible': bool(shelter.get('wheelchair_accessible', False)),
+        'multipurpose_toilet': bool(shelter.get('multipurpose_toilet', False)),
+        'nursing_room': bool(shelter.get('nursing_room', False)),
+        'medical_space': bool(shelter.get('medical_space', False)),
+    }
+
+
+def parse_bool(value):
+    """リクエストからの真偽値を安全に解釈する"""
+    return str(value).lower() in {'1', 'true', 'yes', 'on'}
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    """2点間の距離を Haversine 公式で計算する"""
+    earth_radius_km = 6371.0
+    lat1_rad = radians(lat1)
+    lat2_rad = radians(lat2)
+    delta_lat_rad = radians(lat2 - lat1)
+    delta_lon_rad = radians(lon2 - lon1)
+
+    a = (
+        sin(delta_lat_rad / 2) ** 2
+        + cos(lat1_rad) * cos(lat2_rad) * sin(delta_lon_rad / 2) ** 2
+    )
+    c = 2 * atan2(sqrt(a), sqrt(1 - a))
+    return earth_radius_km * c
+
+
+def get_selected_conditions(request_args):
+    """チェック済みの条件の辞書を返す"""
+    return {
+        key: parse_bool(request_args.get(key))
+        for key in SEARCH_CONDITION_KEYS
+    }
+
+
+def shelter_matches_conditions(shelter, selected_conditions):
+    """条件に合う避難所かどうかを判定する"""
+    for key, is_selected in selected_conditions.items():
+        if is_selected and not shelter.get(key, False):
+            return False
+    return True
+
+
+def find_shelters_near(lat, lon, selected_conditions=None, limit=3):
+    """指定座標から近い避難所を条件に合うものだけ最大 limit 件で返す"""
+    if lat is None or lon is None:
+        return []
+
+    selected_conditions = selected_conditions or {}
+    candidates = []
+
+    for shelter in shelters:
+        if shelter.get('latitude') is None or shelter.get('longitude') is None:
+            continue
+        if not shelter_matches_conditions(shelter, selected_conditions):
+            continue
+
+        distance_km = haversine_km(lat, lon, shelter['latitude'], shelter['longitude'])
+        candidates.append({
+            **shelter,
+            'distance_km': distance_km,
+            'distance_label': f'{distance_km:.1f} km'
+        })
+
+    candidates.sort(key=lambda item: item['distance_km'])
+    return candidates[:limit]
+
+
+def geocode_region(region_name):
+    """地域名から緯度経度を取得する。Nominatim を利用し、失敗時は None を返す。"""
+    region_name = (region_name or '').strip()
+    if not region_name:
+        return None, '地域名を入力してください。'
+
+    encoded_query = quote(region_name)
+    search_url = (
+        'https://nominatim.openstreetmap.org/search'
+        f'?format=jsonv2&limit=1&addressdetails=1&accept-language=ja&countrycodes=jp&q={encoded_query}'
+    )
+
+    request = urllib.request.Request(
+        search_url,
+        headers={
+            'User-Agent': 'BousaiApp/1.0 (example@example.com)',
+            'Accept-Language': 'ja'
+        }
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=8) as response:
+            payload = response.read().decode('utf-8')
+    except Exception:
+        return None, '入力された地域を特定できませんでした。別の地域名でお試しください。'
+
+    try:
+        results = json.loads(payload)
+    except json.JSONDecodeError:
+        return None, '入力された地域を特定できませんでした。別の地域名でお試しください。'
+
+    if not isinstance(results, list) or not results:
+        return None, '入力された地域を特定できませんでした。別の地域名でお試しください。'
+
+    try:
+        latitude = float(results[0].get('lat'))
+        longitude = float(results[0].get('lon'))
+    except (TypeError, ValueError):
+        return None, '入力された地域を特定できませんでした。別の地域名でお試しください。'
+
+    return (latitude, longitude), None
+
+
+def shelter_text_matches(shelter, query):
+    """避難所名・市町村・番地に検索文字列が含まれるか判定する"""
+    query = (query or '').strip()
+    if not query:
+        return False
+
+    query_lower = query.lower()
+    targets = [
+        shelter.get('name', ''),
+        shelter.get('municipality', ''),
+        shelter.get('address', '')
+    ]
+    return any(query_lower in str(target).lower() for target in targets if target)
+
+
+def find_shelters_by_text(query, selected_conditions=None):
+    """入力文字列を避難所名・市町村・番地に対して部分一致検索する"""
+    selected_conditions = selected_conditions or {}
+    matches = []
+
+    for shelter in shelters:
+        if not shelter_text_matches(shelter, query):
+            continue
+        if not shelter_matches_conditions(shelter, selected_conditions):
+            continue
+        matches.append({
+            **shelter,
+            'distance_km': None,
+            'distance_label': None
+        })
+
+    matches.sort(key=lambda item: item.get('name', ''))
+    return matches
+
+
+shelters = [normalize_shelter(shelter) for shelter in shelters]
 # ────────────────────────────────
 
 # ────────────────────────────────
@@ -376,12 +556,18 @@ def shelter_register():
 # 避難所検索ページ
 @app.route('/shelter_search')
 def shelter_search():
-    return render_template('shelter_search.html')
+    return render_template('shelter_search.html', hazard_areas=hazard_areas)
 
 # 全施設一覧ページ
 @app.route('/all_shelters')
 def all_shelters():
-    return render_template('search_results.html', results=shelters)
+    return render_template(
+        'search_results.html',
+        results=shelters,
+        search_summary='全施設一覧',
+        error_message=None,
+        hazard_areas=hazard_areas
+    )
 
 
 # 指示ボード：住民向けの指示を管理する
@@ -509,8 +695,51 @@ def board():
 # 検索結果ページ：templates/search_results.html を返す
 @app.route('/search_results')
 def search_results():
-    results = filter_shelters(request.args.get('district'))
-    return render_template('search_results.html', results=results)
+    selected_conditions = get_selected_conditions(request.args)
+    region_name = (request.args.get('region') or '').strip()
+
+    latitude = parse_float(request.args.get('lat'))
+    longitude = parse_float(request.args.get('lon'))
+    if longitude is None:
+        longitude = parse_float(request.args.get('lng'))
+
+    error_message = None
+    results = []
+    search_summary = '検索結果'
+
+    if latitude is not None and longitude is not None:
+        results = find_shelters_near(latitude, longitude, selected_conditions, limit=3)
+        search_summary = '現在地から検索した結果（最大3件）'
+    elif region_name:
+        coordinates, geocode_error = geocode_region(region_name)
+        if coordinates is not None:
+            latitude, longitude = coordinates
+            results = find_shelters_near(latitude, longitude, selected_conditions, limit=3)
+            search_summary = f'地域「{region_name}」から近い避難所（最大3件）'
+        else:
+            results = find_shelters_by_text(region_name, selected_conditions)[:3]
+            if results:
+                search_summary = f'避難所名・市町村・番地に「{region_name}」を含む避難所（最大3件）'
+            else:
+                error_message = geocode_error
+                search_summary = f'地域「{region_name}」の検索結果'
+    else:
+        error_message = '地域名を入力してください。'
+
+    result_message = None
+    if not error_message and not results:
+        result_message = '条件に一致する避難所は見つかりませんでした。条件を変更してお試しください。'
+
+    return render_template(
+        'search_results.html',
+        results=results,
+        search_summary=search_summary,
+        error_message=error_message,
+        result_message=result_message,
+        selected_conditions=selected_conditions,
+        region_name=region_name,
+        hazard_areas=hazard_areas
+    )
 
 # JSON API：/shelters?district=地区名
 @app.route('/shelters', methods=['GET'])

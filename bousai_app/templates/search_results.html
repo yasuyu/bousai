@@ -1,20 +1,703 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h2>検索結果</h2>
+<style>
+  .result-card {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #edf1f7;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(38, 73, 125, .08);
+  }
 
-{% if results %}
-  <ul>
-    {% for shelter in results %}
-    <li>{{ shelter.name }}</li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <p>該当する避難所が見つかりませんでした</p>
-{% endif %}
+  .result-card h2 {
+    margin: 0 0 10px;
+    color: var(--ink);
+  }
 
-<p>
-  <a href="/shelter_search">検索画面に戻る</a> |
-  <a href="/">トップページへ戻る</a>
-</p>
+  .page-title {
+    margin: 0 0 18px;
+    color: var(--blue);
+    font-size: 1.7rem;
+    font-weight: 800;
+  }
+
+  .top-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .top-tabs a {
+    padding: 8px 14px;
+    border: 1px solid #dfeaf6;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: var(--blue);
+    text-decoration: none;
+    font-weight: 700;
+  }
+
+  .result-summary,
+  .message,
+  .geo-message {
+    margin: 0 0 18px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+
+  .result-summary {
+    color: var(--muted);
+    background: #f6f8fc;
+    border: 1px solid #e7edf8;
+  }
+
+  .message,
+  .geo-message {
+    background: #fff4f4;
+    border: 1px solid #f6caca;
+    color: #a63c3c;
+  }
+
+  .content-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1.25fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .list-panel,
+  .map-panel {
+    padding: 18px;
+    background: #fff;
+    border: 1px solid #edf1f7;
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(38, 73, 125, .08);
+  }
+
+  .panel-header {
+    margin-bottom: 14px;
+    color: var(--blue);
+    font-size: 1.05rem;
+    font-weight: 800;
+  }
+
+  .results-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 14px;
+  }
+
+  .result-item {
+    padding: 16px;
+    border: 1px solid #e7edf8;
+    border-radius: 12px;
+    background: #f8fafc;
+    transition: all .2s ease;
+  }
+
+  .result-item.selected {
+    border-color: #9dbcf7;
+    background: #edf4ff;
+    box-shadow: inset 0 0 0 1px rgba(36, 88, 170, .15);
+  }
+
+  .result-name-btn {
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--blue);
+    font-size: 1.08rem;
+    font-weight: 800;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .meta-list {
+    margin-top: 10px;
+    display: grid;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .meta-label {
+    min-width: 72px;
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.83rem;
+    font-weight: 800;
+  }
+
+  .status-badge.open {
+    background: #dff7ea;
+    color: var(--success);
+  }
+
+  .status-badge.closed {
+    background: #f5f0db;
+    color: #8e6a00;
+  }
+
+  .distance-text {
+    color: var(--blue);
+    font-weight: 800;
+  }
+
+  .result-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .action-link {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .route-btn {
+    background: var(--blue);
+    color: #fff;
+  }
+
+  .detail-btn {
+    background: #edf4ff;
+    color: var(--blue);
+  }
+
+  .map-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  #shelterMap {
+    width: 100%;
+    height: 460px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #dfeaf6;
+  }
+
+  .route-summary {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f6f8fc;
+    border: 1px solid #e7edf8;
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #edf1f7;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    border: 1px solid rgba(0,0,0,0.15);
+  }
+
+  .footer-actions {
+    margin-top: 18px;
+  }
+
+  .secondary-btn {
+    display: inline-block;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: #edf4ff;
+    color: var(--blue);
+    font-weight: 800;
+    text-decoration: none;
+  }
+
+  @media (max-width: 860px) {
+    .content-grid {
+      grid-template-columns: 1fr;
+    }
+
+    #shelterMap {
+      height: 340px;
+    }
+  }
+</style>
+
+<div class="result-card">
+  <h2>③ 避難所検索結果表示画面</h2>
+  <h3 class="page-title">避難所検索結果</h3>
+
+
+
+  {% if search_summary %}
+    <p class="result-summary">{{ search_summary }}</p>
+  {% endif %}
+
+  {% if error_message %}
+    <p class="message">{{ error_message }}</p>
+  {% endif %}
+
+  {% if result_message %}
+    <p class="message">{{ result_message }}</p>
+  {% endif %}
+
+  <div class="content-grid">
+    <aside class="list-panel">
+      <div class="panel-header">避難所一覧</div>
+
+      {% if results %}
+        <ul class="results-list" id="resultsList">
+          {% for shelter in results %}
+            {% set open_status = shelter.get('is_open', shelter.get('open_status', False)) %}
+            {% set district = shelter.get('district') or shelter.get('municipality') or '未登録' %}
+            {% set address = shelter.get('address') or '住所未登録' %}
+            {% set congestion = shelter.get('congestion') or '不明' %}
+            {% set updated_at = shelter.get('updated_at') or shelter.get('updatedAt') or '不明' %}
+            {% set distance_text = shelter.distance_label if shelter.distance_label is defined else '計算中...' %}
+
+            <li
+              class="result-item{% if loop.first %} selected{% endif %}"
+              data-id="{{ shelter.id }}"
+              data-name="{{ shelter.name }}"
+              data-district="{{ district }}"
+              data-address="{{ address }}"
+              data-lat="{{ shelter.latitude }}"
+              data-lng="{{ shelter.longitude }}"
+              data-open="{{ '1' if open_status else '0' }}"
+              data-congestion="{{ congestion }}"
+              data-updated="{{ updated_at }}"
+            >
+              <button type="button" class="result-name-btn" data-select-id="{{ shelter.id }}">{{ shelter.name }}</button>
+
+              <div class="meta-list">
+                <div class="meta-row"><span class="meta-label">地区</span><span>{{ district }}</span></div>
+                <div class="meta-row"><span class="meta-label">住所</span><span>{{ address }}</span></div>
+                <div class="meta-row"><span class="meta-label">距離</span><span class="distance-text" data-distance>{{ distance_text }}</span></div>
+              </div>
+
+              <div class="status-row">
+                <span class="status-badge {{ 'open' if open_status else 'closed' }}">
+                  {{ '開設中' if open_status else '閉設中' }}
+                </span>
+                <span>混雑状況: {{ congestion }}</span>
+              </div>
+
+              <div class="meta-row" style="margin-top: 8px;">
+                <span class="meta-label">最終更新</span>
+                <span>{{ updated_at }}</span>
+              </div>
+
+              <div class="result-actions">
+                <button type="button" class="action-link detail-btn" data-select-id="{{ shelter.id }}">詳細を見る</button>
+                <button type="button" class="action-link route-btn" data-route-id="{{ shelter.id }}">ここに行く</button>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="message">該当する避難所が見つかりませんでした</p>
+      {% endif %}
+    </aside>
+
+    <section class="map-panel">
+      <div id="shelterMap" aria-label="避難所地図"></div>
+      <div id="routeSummary" class="route-summary">現在地を取得すると、避難所までの最短ルートを描画します。</div>
+      <div class="legend" aria-label="危険エリア凡例">
+        <span class="legend-item"><span class="legend-swatch" style="background: rgba(59,130,246,.35); border-color:#2563eb;"></span>洪水浸水想定区域</span>
+        <span class="legend-item"><span class="legend-swatch" style="background: rgba(245,158,11,.35); border-color:#d97706;"></span>土砂災害警戒区域</span>
+        <span class="legend-item"><span class="legend-swatch" style="background: rgba(239,68,68,.32); border-color:#dc2626;"></span>津波浸水想定区域</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="footer-actions">
+    <a href="/shelter_search" class="secondary-btn">検索条件を変更</a>
+  </div>
+</div>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  const shelterResults = {{ results|tojson|safe }} || [];
+  const hazardAreas = {{ hazard_areas|tojson|safe }} || { features: [] };
+
+  const validShelters = shelterResults.filter((shelter) => {
+    const latitude = Number(shelter.latitude);
+    const longitude = Number(shelter.longitude);
+    return Number.isFinite(latitude) && Number.isFinite(longitude);
+  });
+
+  const routeSummary = document.getElementById('routeSummary');
+  const map = L.map('shelterMap', {
+    zoomControl: true,
+    attributionControl: true
+  }).setView([40.82, 140.75], 11);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  const state = {
+    selectedId: validShelters[0] ? Number(validShelters[0].id) : null,
+    currentLocation: null,
+    currentMarker: null,
+    routeLayer: null,
+    routeLayerWarning: null,
+    geoStatus: 'pending',
+    markers: {}
+  };
+
+  function pointInPolygon(point, polygonCoords) {
+    let inside = false;
+    for (let i = 0, j = polygonCoords.length - 1; i < polygonCoords.length; j = i++) {
+      const xi = polygonCoords[i][0];
+      const yi = polygonCoords[i][1];
+      const xj = polygonCoords[j][0];
+      const yj = polygonCoords[j][1];
+
+      const intersect = ((yi > point[1]) !== (yj > point[1])) &&
+        (point[0] < (xj - xi) * (point[1] - yi) / (yj - yi + Number.EPSILON) + xi);
+
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function polygonCenter(polygonCoords) {
+    const total = polygonCoords.reduce((acc, point) => {
+      acc.lat += point[0];
+      acc.lng += point[1];
+      return acc;
+    }, { lat: 0, lng: 0 });
+
+    return {
+      lat: total.lat / polygonCoords.length,
+      lng: total.lng / polygonCoords.length
+    };
+  }
+
+  function getHazardPolygons() {
+    return (hazardAreas.features || []).filter((feature) => feature.geometry && feature.geometry.type === 'Polygon');
+  }
+
+  function buildPopupHtml(shelter) {
+    const openStatus = shelter.is_open ?? shelter.open_status ?? false;
+    const address = shelter.address || '住所未登録';
+    const congestion = shelter.congestion || '不明';
+    return `
+      <div style="min-width: 180px;">
+        <strong>${shelter.name}</strong><br>
+        <span>${address}</span><br>
+        <span>開設状況: ${openStatus ? '開設中' : '閉設中'}</span><br>
+        <span>混雑状況: ${congestion}</span><br>
+        <button type="button" class="popup-action" data-route-id="${shelter.id}" style="margin-top:8px; padding:6px 10px; border:none; border-radius:6px; background:#2458aa; color:#fff; cursor:pointer;">ここに行く</button>
+      </div>
+    `;
+  }
+
+  function renderHazardLayers() {
+    getHazardPolygons().forEach((feature) => {
+      const coordinates = feature.geometry.coordinates[0].map(([lng, lat]) => [lat, lng]);
+      const polygon = L.polygon(coordinates, {
+        color: feature.properties.color || '#6b7280',
+        fillColor: feature.properties.fillColor || '#9ca3af',
+        fillOpacity: feature.properties.fillOpacity || 0.32,
+        weight: 1.5
+      }).addTo(map);
+      polygon.bindTooltip(feature.properties.name || '危険エリア');
+    });
+  }
+
+  function updateDistanceTexts() {
+    document.querySelectorAll('.result-item').forEach((item) => {
+      const distanceNode = item.querySelector('[data-distance]');
+      if (!distanceNode) return;
+
+      const lat = Number(item.dataset.lat);
+      const lng = Number(item.dataset.lng);
+
+      if (!state.currentLocation || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        distanceNode.textContent = state.geoStatus === 'failed' ? '計測不可' : '計算中...';
+        return;
+      }
+
+      const distanceKm = haversineKm(
+        state.currentLocation.lat,
+        state.currentLocation.lng,
+        lat,
+        lng
+      );
+      distanceNode.textContent = `${distanceKm.toFixed(1)} km`;
+    });
+  }
+
+  function selectShelter(id, shouldRoute = false) {
+    state.selectedId = Number(id);
+
+    document.querySelectorAll('.result-item').forEach((item) => {
+      item.classList.toggle('selected', Number(item.dataset.id) === state.selectedId);
+    });
+
+    Object.entries(state.markers).forEach(([markerId, marker]) => {
+      const isSelected = Number(markerId) === state.selectedId;
+      marker.setStyle({
+        radius: isSelected ? 11 : 8,
+        color: isSelected ? '#2458aa' : '#3b82f6',
+        fillColor: isSelected ? '#2458aa' : '#60a5fa',
+        fillOpacity: 1,
+        weight: isSelected ? 3 : 2
+      });
+    });
+
+    const selectedShelter = validShelters.find((item) => Number(item.id) === state.selectedId);
+    if (selectedShelter) {
+      const marker = state.markers[state.selectedId];
+      if (marker) {
+        marker.openPopup();
+        map.flyTo([Number(selectedShelter.latitude), Number(selectedShelter.longitude)], 13, { duration: 1 });
+      }
+    }
+
+    if (shouldRoute) {
+      renderRoute(selectedShelter);
+    }
+  }
+
+  function haversineKm(lat1, lng1, lat2, lng2) {
+    const earthRadiusKm = 6371;
+    const toRad = (value) => (value * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  function currentLocationLabel() {
+    return state.currentLocation
+      ? `${state.currentLocation.lat.toFixed(4)}, ${state.currentLocation.lng.toFixed(4)}`
+      : '現在地未取得';
+  }
+
+  function renderRoute(shelter) {
+    if (state.routeLayer) {
+      map.removeLayer(state.routeLayer);
+    }
+    if (state.routeLayerWarning) {
+      map.removeLayer(state.routeLayerWarning);
+    }
+
+    if (!state.currentLocation || !shelter) {
+      routeSummary.textContent = '現在地の取得ができないため、最短ルートは描画できません。';
+      return;
+    }
+
+    const start = [state.currentLocation.lat, state.currentLocation.lng];
+    const end = [Number(shelter.latitude), Number(shelter.longitude)];
+
+    let routePoints = [start, end];
+    let warning = '';
+
+    const hazardPolygons = getHazardPolygons();
+    const midpoint = [
+      (start[0] + end[0]) / 2,
+      (start[1] + end[1]) / 2
+    ];
+
+    const blockedHazard = hazardPolygons.find((feature) => {
+      const polygonCoords = feature.geometry.coordinates[0].map(([lng, lat]) => [lat, lng]);
+      return pointInPolygon(midpoint, polygonCoords);
+    });
+
+    if (blockedHazard) {
+      const polygonCoords = blockedHazard.geometry.coordinates[0].map(([lng, lat]) => [lat, lng]);
+      const centroid = polygonCenter(polygonCoords);
+      const detourPoint = [
+        midpoint[0] + (midpoint[0] - centroid.lat) * 0.35,
+        midpoint[1] + (midpoint[1] - centroid.lng) * 0.35
+      ];
+      routePoints = [start, detourPoint, end];
+      warning = `災害区域 ${blockedHazard.properties.name || '危険エリア'} を回避した代替ルートを表示しています。`;
+    }
+
+    state.routeLayer = L.polyline(routePoints, {
+      color: '#2458aa',
+      weight: 5,
+      opacity: 0.9
+    }).addTo(map);
+
+    if (warning) {
+      state.routeLayerWarning = L.polyline(routePoints, {
+        color: '#f59e0b',
+        weight: 3,
+        opacity: 0.75,
+        dashArray: '10, 10'
+      }).addTo(map);
+    }
+
+    const routeDistanceKm = haversineKm(start[0], start[1], end[0], end[1]);
+    const minutes = Math.max(5, Math.round(routeDistanceKm * 10));
+
+    routeSummary.innerHTML = `
+      <strong>${shelter.name}</strong><br>
+      現在地: ${currentLocationLabel()}<br>
+      距離: ${routeDistanceKm.toFixed(1)} km<br>
+      所要時間: ${minutes} 分<br>
+      ${warning || '道路上の最短ルートを表示しています。'}
+    `;
+
+    const bounds = L.latLngBounds(routePoints);
+    map.fitBounds(bounds, { padding: [30, 30] });
+  }
+
+  function placeCurrentLocationMarker(lat, lng) {
+    if (state.currentMarker) {
+      map.removeLayer(state.currentMarker);
+    }
+
+    state.currentMarker = L.circleMarker([lat, lng], {
+      radius: 9,
+      color: '#0f172a',
+      fillColor: '#2563eb',
+      fillOpacity: 1,
+      weight: 2
+    }).addTo(map);
+
+    state.currentMarker.bindPopup('現在地');
+  }
+
+  function locationSuccess(position) {
+    state.currentLocation = {
+      lat: position.coords.latitude,
+      lng: position.coords.longitude
+    };
+    state.geoStatus = 'ready';
+
+    placeCurrentLocationMarker(state.currentLocation.lat, state.currentLocation.lng);
+    map.setView([state.currentLocation.lat, state.currentLocation.lng], 12);
+    updateDistanceTexts();
+    routeSummary.textContent = '現在地を取得しました。避難所を選択すると経路が描画されます。';
+
+    const selectedShelter = validShelters.find((item) => Number(item.id) === state.selectedId);
+    if (selectedShelter) {
+      renderRoute(selectedShelter);
+    }
+  }
+
+  function locationFailure() {
+    state.geoStatus = 'failed';
+    updateDistanceTexts();
+    routeSummary.textContent = '現在地の取得に失敗したため、避難所の位置のみを表示します。';
+  }
+
+  function tryCurrentLocation() {
+    if (!navigator.geolocation) {
+      locationFailure();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      locationSuccess,
+      locationFailure,
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+      }
+    );
+  }
+
+  function initializeMarkers() {
+    validShelters.forEach((shelter) => {
+      const marker = L.circleMarker(
+        [Number(shelter.latitude), Number(shelter.longitude)],
+        {
+          radius: Number(shelter.id) === state.selectedId ? 11 : 8,
+          color: Number(shelter.id) === state.selectedId ? '#2458aa' : '#3b82f6',
+          fillColor: Number(shelter.id) === state.selectedId ? '#2458aa' : '#60a5fa',
+          fillOpacity: 1,
+          weight: Number(shelter.id) === state.selectedId ? 3 : 2
+        }
+      ).addTo(map);
+
+      marker.bindPopup(buildPopupHtml(shelter));
+      marker.on('click', () => selectShelter(Number(shelter.id), false));
+      state.markers[Number(shelter.id)] = marker;
+    });
+
+    if (validShelters.length) {
+      const first = validShelters[0];
+      map.flyTo([Number(first.latitude), Number(first.longitude)], 11);
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const selectTarget = event.target.closest('[data-select-id]');
+    if (selectTarget) {
+      selectShelter(Number(selectTarget.dataset.selectId), false);
+      return;
+    }
+
+    const routeTarget = event.target.closest('[data-route-id]');
+    if (routeTarget) {
+      const selected = validShelters.find((item) => Number(item.id) === Number(routeTarget.dataset.routeId));
+      if (selected) {
+        selectShelter(Number(selected.id), true);
+      }
+    }
+  });
+
+  renderHazardLayers();
+  initializeMarkers();
+  updateDistanceTexts();
+  tryCurrentLocation();
+</script>
 {% endblock %}

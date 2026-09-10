@@ -1,19 +1,47 @@
 [
   {
     "id": 1,
-    "name": "御所見小学校"
+    "name": "御所見小学校",
+    "latitude": 40.824,
+    "longitude": 140.744,
+    "has_availability": true,
+    "wheelchair_accessible": true,
+    "multipurpose_toilet": false,
+    "nursing_room": false,
+    "medical_space": true
   },
   {
     "id": 2,
-    "name": "片瀬小学校"
+    "name": "片瀬小学校",
+    "latitude": 40.819,
+    "longitude": 140.76,
+    "has_availability": true,
+    "wheelchair_accessible": true,
+    "multipurpose_toilet": true,
+    "nursing_room": false,
+    "medical_space": false
   },
   {
     "id": 5,
-    "name": "鵠洋小学校"
+    "name": "鵠洋小学校",
+    "latitude": 40.806,
+    "longitude": 140.735,
+    "has_availability": true,
+    "wheelchair_accessible": false,
+    "multipurpose_toilet": true,
+    "nursing_room": true,
+    "medical_space": false
   },
   {
     "id": 6,
-    "name": "あああ"
+    "name": "あああ",
+    "latitude": 40.813,
+    "longitude": 140.79,
+    "has_availability": false,
+    "wheelchair_accessible": false,
+    "multipurpose_toilet": false,
+    "nursing_room": false,
+    "medical_space": false
   },
   {
     "id": 7,
@@ -25,11 +53,14 @@
     "disasters": "洪水",
     "notes": "1",
     "open_status": false,
-    "wheelchair_accessible": false,
-    "nursing_room": false,
-    "multipurpose_toilet": false,
-    "medical_space": false,
-    "pets_allowed": false
+    "wheelchair_accessible": true,
+    "nursing_room": true,
+    "multipurpose_toilet": true,
+    "medical_space": true,
+    "pets_allowed": false,
+    "latitude": 40.801,
+    "longitude": 140.771,
+    "has_availability": false
   },
   {
     "id": 8,
@@ -44,8 +75,11 @@
     "wheelchair_accessible": false,
     "nursing_room": false,
     "multipurpose_toilet": false,
-    "medical_space": false,
-    "pets_allowed": false
+    "medical_space": true,
+    "pets_allowed": false,
+    "latitude": 40.795,
+    "longitude": 140.711,
+    "has_availability": true
   },
   {
     "id": 9,
@@ -59,11 +93,14 @@
     ],
     "notes": "",
     "open_status": false,
-    "wheelchair_accessible": false,
-    "nursing_room": false,
+    "wheelchair_accessible": true,
+    "nursing_room": true,
     "multipurpose_toilet": false,
-    "medical_space": false,
-    "pets_allowed": false
+    "medical_space": true,
+    "pets_allowed": false,
+    "latitude": 40.838,
+    "longitude": 140.706,
+    "has_availability": true
   },
   {
     "id": 10,
@@ -79,9 +116,12 @@
     "open_status": false,
     "wheelchair_accessible": false,
     "nursing_room": false,
-    "multipurpose_toilet": false,
-    "medical_space": false,
-    "pets_allowed": false
+    "multipurpose_toilet": true,
+    "medical_space": true,
+    "pets_allowed": false,
+    "latitude": 40.83,
+    "longitude": 140.78,
+    "has_availability": false
   },
   {
     "id": 11,
@@ -100,7 +140,10 @@
     "nursing_room": false,
     "multipurpose_toilet": false,
     "medical_space": true,
-    "pets_allowed": false
+    "pets_allowed": false,
+    "latitude": 40.823,
+    "longitude": 140.724,
+    "has_availability": true
   },
   {
     "id": 12,
@@ -116,6 +159,29 @@
     ],
     "notes": "",
     "open_status": true,
+    "wheelchair_accessible": false,
+    "nursing_room": false,
+    "multipurpose_toilet": true,
+    "medical_space": false,
+    "pets_allowed": false,
+    "latitude": 40.815,
+    "longitude": 140.735,
+    "has_availability": true
+  },
+  {
+    "id": 13,
+    "name": "市役所",
+    "phone": "09073637383",
+    "postal_code": "030-0801",
+    "municipality": "青森県青森市",
+    "address": "新町",
+    "capacity": "100",
+    "disasters": [
+      "地震",
+      "洪水"
+    ],
+    "notes": "",
+    "open_status": false,
     "wheelchair_accessible": false,
     "nursing_room": false,
     "multipurpose_toilet": false,
